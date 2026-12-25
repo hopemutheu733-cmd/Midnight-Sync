@@ -116,6 +116,26 @@
     .hidden{display:none}
     .note{font-size:.76rem;color:var(--muted);margin:.3rem 0 .65rem}
     .priority-meta{display:flex;gap:.35rem;align-items:center;flex-wrap:wrap}
+    .header-actions{display:flex;align-items:center;gap:.55rem}
+    .install-btn{border:1px solid #ffffff40;border-radius:999px;padding:.48rem .8rem;background:linear-gradient(135deg,#f6c768,#ee9c61);color:#241708;font:inherit;font-size:.78rem;font-weight:800;cursor:pointer;box-shadow:0 5px 18px #ee9c6130}
+    .install-help{display:none;padding:.6rem .8rem;border:1px solid var(--border);border-radius:12px;background:var(--card);margin:-.25rem 0 .7rem}
+    .install-help.visible{display:block}
+    .hero{
+      position:relative;isolation:isolate;overflow:hidden;padding:1.25rem;margin:.1rem 0 1rem;
+      border:1px solid #f2c46a55;border-radius:22px;
+      background:radial-gradient(ellipse at 100% 0%,#f1b85738,transparent 48%),linear-gradient(135deg,#25213a,#171924 72%);
+      box-shadow:0 18px 45px #05060b55;
+    }
+    .hero:after{content:"✦";position:absolute;z-index:-1;right:1rem;top:.2rem;color:#f3c66b30;font-size:8rem;line-height:1}
+    .hero-kicker{margin:0 0 .45rem;color:#f3c66b;font-size:.68rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+    .hero h2{max-width:18rem;margin:0;font-size:clamp(1.5rem,7vw,2rem);line-height:1.05;letter-spacing:-.04em}
+    .hero-copy{max-width:24rem;margin:.65rem 0 .9rem;color:#d4d1de;font-size:.85rem;line-height:1.5}
+    .hero-pillars{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:1rem}
+    .hero-pillars span{border:1px solid #ffffff27;border-radius:99px;padding:.32rem .58rem;color:#f1e6cb;font-size:.7rem;font-weight:700}
+    .hero .btn{background:linear-gradient(135deg,#f6c768,#ee9c61);color:#241708}
+    .card{box-shadow:0 8px 25px #05060b26}
+    .nav button{padding:.43rem .76rem}
+    @media(max-width:420px){.header-actions{gap:.35rem}.install-btn{padding:.42rem .62rem}.hero{padding:1.05rem}}
   </style>
 </head>
 <body data-theme="midnight-violet">
@@ -125,11 +145,23 @@
         <h1>🌙 Midnight Sync</h1>
         <p class="sub" id="todayLabel"></p>
       </div>
-      <div class="who">
-        <button id="whoMe" class="active" type="button">Me 🙋‍♀️</button>
-        <button id="whoHim" type="button">Him 🙋‍♂️</button>
+      <div class="header-actions">
+        <button id="installBtn" class="install-btn" type="button">↓ Install</button>
+        <div class="who">
+          <button id="whoMe" class="active" type="button">Me 🙋‍♀️</button>
+          <button id="whoHim" type="button">Him 🙋‍♂️</button>
+        </div>
       </div>
     </header>
+    <p id="installHelp" class="note install-help" role="status"></p>
+
+    <section class="hero">
+      <p class="hero-kicker">One team · one future</p>
+      <h2>Love deeply.<br />Build boldly.</h2>
+      <p class="hero-copy">Grow together with intention—make room for love, big dreams, and the little steps that bring them closer.</p>
+      <div class="hero-pillars"><span>💛 Stronger together</span><span>📈 Growing with purpose</span><span>🌿 Making space to rest</span></div>
+      <button id="heroPlanBtn" class="btn" type="button">Plan our next move →</button>
+    </section>
 
     <div class="themes" id="themes">
       <button data-theme="midnight-violet" class="active" type="button">🌌 Midnight</button>
@@ -420,6 +452,40 @@
       }
       document.getElementById("whoMe").onclick = () => { state.who = "Me"; save(); renderWho(); };
       document.getElementById("whoHim").onclick = () => { state.who = "Him"; save(); renderWho(); };
+
+      let installPrompt = null;
+      const installBtn = document.getElementById("installBtn");
+      const installHelp = document.getElementById("installHelp");
+      const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+      if (isStandalone) installBtn.hidden = true;
+      window.addEventListener("beforeinstallprompt", event => {
+        event.preventDefault();
+        installPrompt = event;
+      });
+      window.addEventListener("appinstalled", () => {
+        installBtn.hidden = true;
+        installHelp.classList.remove("visible");
+      });
+      installBtn.onclick = async () => {
+        if (installPrompt) {
+          installPrompt.prompt();
+          const choice = await installPrompt.userChoice;
+          if (choice.outcome === "accepted") installHelp.textContent = "Midnight Sync is being installed on your device.";
+          installPrompt = null;
+        } else {
+          const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+          installHelp.textContent = isIOS
+            ? "To install on iPhone/iPad: tap Share in Safari, then choose “Add to Home Screen.”"
+            : "To install: open your browser’s menu (⋮ or Share) and choose “Install app” or “Add to Home Screen.”";
+        }
+        installHelp.classList.add("visible");
+      };
+      document.getElementById("heroPlanBtn").onclick = () => {
+        state.view = "build";
+        save();
+        renderNav();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      };
 
       // Modes & Parking Lot
       function renderModes() {
