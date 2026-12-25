@@ -4,6 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#0f111a" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="./manifest.webmanifest" />
   <title>Midnight Sync — Us</title>
   <style>
     :root{
@@ -112,6 +114,8 @@
     .empty{font-size:.82rem;color:var(--muted);text-align:center;padding:.5rem 0}
     .toast{font-size:.78rem;color:var(--accent-2);text-align:center;margin-top:.45rem;min-height:1em}
     .hidden{display:none}
+    .note{font-size:.76rem;color:var(--muted);margin:.3rem 0 .65rem}
+    .priority-meta{display:flex;gap:.35rem;align-items:center;flex-wrap:wrap}
   </style>
 </head>
 <body data-theme="midnight-violet">
@@ -141,9 +145,31 @@
       <button data-view="sheng" type="button">🗣️ Sheng Vault</button>
       <button data-view="memes" type="button">😂 Memes</button>
     </div>
+    <p class="note">Your notes stay in this browser on this device. Use Export JSON to move a backup; this app does not sync between phones.</p>
 
     <!-- VIEW 1: SYNC & GOALS -->
     <div id="view-sync">
+      <section class="card">
+        <h2><span>💛 A little closer</span><span class="pill">No pressure</span></h2>
+        <label class="lbl" for="needTonight">What would feel good tonight?</label>
+        <select id="needTonight">
+          <option value="">Choose only if you feel like it</option>
+          <option>Reassurance</option>
+          <option>Some space</option>
+          <option>A hug</option>
+          <option>Help thinking something through</option>
+          <option>Time together</option>
+          <option>Not ready to talk tonight</option>
+        </select>
+        <p id="needTonightStatus" class="note">No answer needed. You can change this any time.</p>
+        <label class="lbl" for="appreciationInput">Something I appreciate about you</label>
+        <div class="row">
+          <input id="appreciationInput" type="text" placeholder="A small thing that made me feel loved..." style="margin-bottom:0" />
+          <button id="addAppreciationBtn" class="btn" type="button">Save</button>
+        </div>
+        <div id="appreciationList" class="list"></div>
+      </section>
+
       <section class="card">
         <h2><span>⚡ Daily Check-In &amp; Cool-Down</span><span class="pill" id="statusPill">Focused 💻</span></h2>
         <div class="modes" id="modes">
@@ -160,6 +186,19 @@
 
         <label class="lbl" for="parkingLot" style="margin-top:.85rem">🅿️ Cool-down parking lot (save for in-person talk)</label>
         <input id="parkingLot" type="text" placeholder="Short note of what stung—no essay needed, talk it out face-to-face." />
+      </section>
+
+      <section class="card">
+        <h2><span>🗣️ For when we’re together</span><span class="pill">Talk, don’t text it all</span></h2>
+        <p class="note">A gentle reminder for an in-person conversation—not a script or a scorecard.</p>
+        <input id="agendaConcern" type="text" placeholder="Something on my mind (optional)" />
+        <input id="agendaLove" type="text" placeholder="Something I love or appreciate about us" />
+        <input id="agendaPlan" type="text" placeholder="A practical plan we could try" />
+        <div class="row">
+          <input id="agendaNextStep" type="text" placeholder="One small next step" style="margin-bottom:0" />
+          <button id="addAgendaBtn" class="btn" type="button">Save note</button>
+        </div>
+        <div id="agendaList" class="list"></div>
       </section>
 
       <section class="card">
@@ -205,9 +244,16 @@
           <div class="stat"><strong id="cTotalDays">0</strong><span>Total days</span></div>
         </div>
         <label class="lbl" for="coupleDesc">Our description</label>
-        <input id="coupleDesc" type="text" placeholder="Low-drama, practical, building our lane 🖤" />
+        <input id="coupleDesc" type="text" placeholder="Loving each other and building a life we’re proud of 🖤" />
         <label class="lbl" for="loveStory">Our love story</label>
-        <textarea id="loveStory" placeholder="How we met, favorite memories, and what we're rebuilding..."></textarea>
+        <textarea id="loveStory" placeholder="How we met, favorite memories, and what we’re looking forward to..."></textarea>
+        <label class="lbl" for="affectionInput">🌷 Little moments worth remembering</label>
+        <div class="row">
+          <input id="affectionInput" type="text" placeholder="A hug, kind words, a date, a thoughtful moment..." style="margin-bottom:0" />
+          <button id="addAffectionBtn" class="btn" type="button">Save</button>
+        </div>
+        <p class="note">Just a memory jar—no streaks, scores, or expectations.</p>
+        <div id="affectionList" class="list"></div>
         <label class="lbl">📸 Photo collage (up to 9)</label>
         <label class="btn soft upload-btn" for="photoInput">➕ Add pictures</label>
         <input id="photoInput" type="file" accept="image/*" multiple hidden />
@@ -217,6 +263,27 @@
 
     <!-- VIEW 3: VACATIONS & BUSINESS IDEAS -->
     <div id="view-build" class="hidden">
+      <section class="card">
+        <h2><span>🌟 Our North Star</span><span class="pill">Our direction</span></h2>
+        <label class="lbl" for="northStarInput">What kind of life are we building?</label>
+        <textarea id="northStarInput" placeholder="A few words about the future you want to create together..."></textarea>
+        <h3 style="font-size:.85rem;margin:.5rem 0">This week, one step at a time</h3>
+        <div class="row">
+          <select id="priorityArea" style="margin-bottom:0">
+            <option value="Relationship">💛 Relationship</option>
+            <option value="Money">💰 Money</option>
+            <option value="Career">🚀 Career</option>
+            <option value="Rest">🌿 Rest</option>
+          </select>
+          <input id="priorityInput" type="text" placeholder="One priority" style="margin-bottom:0" />
+        </div>
+        <div class="row" style="margin-top:.5rem">
+          <input id="priorityStepInput" type="text" placeholder="First small step (optional)" style="margin-bottom:0" />
+          <button id="addPriorityBtn" class="btn" type="button">Add</button>
+        </div>
+        <div id="priorityList" class="list"></div>
+      </section>
+
       <section class="card">
         <h2><span>✈️ Vacations &amp; Getaways</span><span class="pill" id="tripCount">0</span></h2>
         <div class="row">
@@ -284,23 +351,26 @@
         who: "Me",
         mode: "Focused 💻",
         parkingLot: "",
-        startDate: "2025-06-01",
-        description: "Practical, private, rebuilding closeness one day at a time 🖤",
+        startDate: "",
+        description: "Loving each other and building a life we’re proud of 🖤",
         story: "",
         photos: [],
+        needTonight: "",
+        appreciations: [],
+        agenda: [],
+        affection: [],
+        northStar: "",
+        priorities: [],
         activeCat: "financial",
-        activities: [{ id: 1, who: "Me", text: "Upgraded Midnight Sync with Memes, Trips & Sheng Vault 🌙", time: "11:28 PM" }],
+        activities: [],
         goals: [
           { id: 101, cat: "financial", text: "Weekly savings check-in 💰", done: false },
           { id: 102, cat: "emotional", text: "1 honest check-in without pressure 💛", done: false },
           { id: 103, cat: "spiritual", text: "Pray / gratitude before sleep 🙏", done: false }
         ],
-        trips: [{ id: 1, place: "Naivasha cabin", budget: "KSh 25k", note: "Low-key reset weekend", done: false }],
-        biz: [{ id: 1, title: "Local automation / PWA micro-tool", step: "List 3 problems we both see", done: false }],
-        sheng: [
-          { id: 1, phrase: "Niko chini / Breather", meaning: "Need space to process, not leaving" },
-          { id: 2, phrase: "Tuko sawa", meaning: "Resetting, back on the same team" }
-        ],
+        trips: [],
+        biz: [],
+        sheng: [],
         memes: []
       };
 
@@ -366,6 +436,85 @@
       parkingEl.value = state.parkingLot || "";
       parkingEl.oninput = () => { state.parkingLot = parkingEl.value; save(); };
 
+      const needTonight = document.getElementById("needTonight");
+      const needTonightStatus = document.getElementById("needTonightStatus");
+      needTonight.value = state.needTonight || "";
+      function renderNeedTonight() {
+        needTonightStatus.textContent = state.needTonight
+          ? `Current choice: ${state.needTonight}. No answer needed; change it whenever you like.`
+          : "No answer needed. You can change this any time.";
+      }
+      needTonight.onchange = () => {
+        state.needTonight = needTonight.value;
+        save();
+        renderNeedTonight();
+      };
+      function renderAppreciations() {
+        document.getElementById("appreciationList").innerHTML = state.appreciations.length
+          ? state.appreciations.map(a => `<div class="item"><div><div>💛 ${esc(a.text)}</div><div class="meta">${esc(a.who)} • ${esc(a.date)}</div></div><button class="del" data-del-appreciation="${a.id}" aria-label="Delete appreciation">×</button></div>`).join("")
+          : `<div class="empty">Save a kind thought whenever one comes to mind.</div>`;
+      }
+      document.getElementById("addAppreciationBtn").onclick = () => {
+        const input = document.getElementById("appreciationInput");
+        const text = input.value.trim();
+        if (!text) return;
+        state.appreciations.unshift({ id: Date.now(), who: state.who, text, date: new Date().toLocaleDateString() });
+        input.value = "";
+        save();
+        renderAppreciations();
+      };
+      document.getElementById("appreciationList").onclick = e => {
+        const id = e.target.dataset.delAppreciation;
+        if (!id) return;
+        state.appreciations = state.appreciations.filter(a => String(a.id) !== id);
+        save();
+        renderAppreciations();
+      };
+
+      function renderAgenda() {
+        document.getElementById("agendaList").innerHTML = state.agenda.length
+          ? state.agenda.map(a => `<div class="item"><div><div><strong>${esc(a.date)}</strong></div>${a.concern ? `<div class="meta">On my mind: ${esc(a.concern)}</div>` : ""}${a.love ? `<div class="meta">What I love: ${esc(a.love)}</div>` : ""}${a.plan ? `<div class="meta">A plan: ${esc(a.plan)}</div>` : ""}${a.nextStep ? `<div class="meta">Next step: ${esc(a.nextStep)}</div>` : ""}</div><button class="del" data-del-agenda="${a.id}" aria-label="Delete conversation note">×</button></div>`).join("")
+          : `<div class="empty">Nothing written down yet. Keep it gentle and talk when you’re together.</div>`;
+      }
+      document.getElementById("addAgendaBtn").onclick = () => {
+        const fields = ["agendaConcern", "agendaLove", "agendaPlan", "agendaNextStep"];
+        const [concern, love, plan, nextStep] = fields.map(id => document.getElementById(id).value.trim());
+        if (![concern, love, plan, nextStep].some(Boolean)) return;
+        state.agenda.unshift({ id: Date.now(), date: new Date().toLocaleDateString(), concern, love, plan, nextStep });
+        fields.forEach(id => { document.getElementById(id).value = ""; });
+        save();
+        renderAgenda();
+      };
+      document.getElementById("agendaList").onclick = e => {
+        const id = e.target.dataset.delAgenda;
+        if (!id) return;
+        state.agenda = state.agenda.filter(a => String(a.id) !== id);
+        save();
+        renderAgenda();
+      };
+
+      function renderAffection() {
+        document.getElementById("affectionList").innerHTML = state.affection.length
+          ? state.affection.map(a => `<div class="item"><div><div>🌷 ${esc(a.text)}</div><div class="meta">${esc(a.who)} • ${esc(a.date)}</div></div><button class="del" data-del-affection="${a.id}" aria-label="Delete memory">×</button></div>`).join("")
+          : `<div class="empty">Your little memory jar is waiting.</div>`;
+      }
+      document.getElementById("addAffectionBtn").onclick = () => {
+        const input = document.getElementById("affectionInput");
+        const text = input.value.trim();
+        if (!text) return;
+        state.affection.unshift({ id: Date.now(), who: state.who, text, date: new Date().toLocaleDateString() });
+        input.value = "";
+        save();
+        renderAffection();
+      };
+      document.getElementById("affectionList").onclick = e => {
+        const id = e.target.dataset.delAffection;
+        if (!id) return;
+        state.affection = state.affection.filter(a => String(a.id) !== id);
+        save();
+        renderAffection();
+      };
+
       // Activities
       function renderActivities() {
         const el = document.getElementById("activityList");
@@ -421,7 +570,12 @@
 
       // Counter, Profile & Collage
       function renderCounter() {
-        const d = new Date((state.startDate || "2025-06-01") + "T00:00:00");
+        const d = state.startDate ? new Date(state.startDate + "T00:00:00") : null;
+        if (!d || Number.isNaN(d.getTime())) {
+          ["cYears", "cMonths", "cDays", "cTotalDays"].forEach(id => { document.getElementById(id).textContent = "—"; });
+          document.getElementById("togetherPill").textContent = "Set your date";
+          return;
+        }
         const diff = Math.max(0, Math.floor((Date.now() - d.getTime()) / 86400000));
         document.getElementById("cYears").textContent = Math.floor(diff / 365.25);
         document.getElementById("cMonths").textContent = Math.floor((diff % 365.25) / 30.44);
@@ -436,10 +590,45 @@
           : `<div class="empty" style="grid-column:1/-1">No photos yet.</div>`;
       }
       const sd = document.getElementById("startDateInput"), cd = document.getElementById("coupleDesc"), ls = document.getElementById("loveStory");
-      sd.value = state.startDate; cd.value = state.description; ls.value = state.story;
+      sd.value = state.startDate || ""; cd.value = state.description; ls.value = state.story;
       sd.onchange = () => { state.startDate = sd.value; save(); renderCounter(); };
       cd.oninput = () => { state.description = cd.value; save(); };
       ls.oninput = () => { state.story = ls.value; save(); };
+
+      const northStarInput = document.getElementById("northStarInput");
+      northStarInput.value = state.northStar || "";
+      northStarInput.oninput = () => { state.northStar = northStarInput.value; save(); };
+      function renderPriorities() {
+        document.getElementById("priorityList").innerHTML = state.priorities.length
+          ? state.priorities.map(p => `<div class="item ${p.done ? "done" : ""}"><div class="item-left" data-toggle-priority="${p.id}"><span class="check">${p.done ? "✓" : ""}</span><div><div>${esc(p.text)}</div><div class="priority-meta meta"><span class="pill">${esc(p.area)}</span>${p.step ? `<span>Next: ${esc(p.step)}</span>` : ""}</div></div></div><button class="del" data-del-priority="${p.id}" aria-label="Delete priority">×</button></div>`).join("")
+          : `<div class="empty">Pick one small step that supports the future you want.</div>`;
+      }
+      document.getElementById("addPriorityBtn").onclick = () => {
+        const textInput = document.getElementById("priorityInput");
+        const stepInput = document.getElementById("priorityStepInput");
+        const text = textInput.value.trim();
+        if (!text) return;
+        state.priorities.unshift({ id: Date.now(), area: document.getElementById("priorityArea").value, text, step: stepInput.value.trim(), done: false });
+        textInput.value = "";
+        stepInput.value = "";
+        save();
+        renderPriorities();
+      };
+      document.getElementById("priorityList").onclick = e => {
+        const toggle = e.target.closest("[data-toggle-priority]");
+        if (toggle) {
+          const priority = state.priorities.find(p => String(p.id) === toggle.dataset.togglePriority);
+          if (priority) priority.done = !priority.done;
+          save();
+          renderPriorities();
+          return;
+        }
+        const id = e.target.dataset.delPriority;
+        if (!id) return;
+        state.priorities = state.priorities.filter(p => String(p.id) !== id);
+        save();
+        renderPriorities();
+      };
       document.getElementById("photoInput").onchange = async e => {
         for (const file of Array.from(e.target.files || []).slice(0, 9 - state.photos.length)) {
           state.photos.push(await compress(file, 650, 0.7));
@@ -587,9 +776,8 @@
         const days = document.getElementById("cTotalDays").textContent;
         const lines = [
           `🌙 *Midnight Sync — ${todayStr}*`,
-          `Days: ${days} | Status: ${state.mode}`,
+          ...(state.startDate ? [`Days: ${days} | Status: ${state.mode}`] : [`Status: ${state.mode}`]),
           ...(state.activities.slice(0,5).map(a => `• (${a.who}) ${a.text}`)),
-          state.parkingLot ? `🅿️ For in-person: ${state.parkingLot}` : "",
           state.trips[0] ? `✈️ Next trip: ${state.trips[0].place}` : "",
           state.biz[0] ? `💼 Hustle focus: ${state.biz[0].title}` : ""
         ];
@@ -610,7 +798,10 @@
         try { state = { ...defaults, ...JSON.parse(await file.text()) }; save(); location.reload(); } catch { toast("Invalid JSON"); }
       };
 
-      renderNav(); renderTheme(); renderWho(); renderModes(); renderActivities(); renderGoals(); renderCounter(); renderCollage(); renderTrips(); renderBiz(); renderSheng(); renderMemes();
+      renderNav(); renderTheme(); renderWho(); renderModes(); renderNeedTonight(); renderAppreciations(); renderAgenda(); renderAffection(); renderActivities(); renderGoals(); renderCounter(); renderCollage(); renderPriorities(); renderTrips(); renderBiz(); renderSheng(); renderMemes();
+      if ("serviceWorker" in navigator && ["http:", "https:"].includes(location.protocol)) {
+        navigator.serviceWorker.register("./sw.js").catch(error => console.error("Offline support could not be enabled:", error));
+      }
     })();
   </script>
 </body>

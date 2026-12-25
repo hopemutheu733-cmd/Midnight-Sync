@@ -1,5 +1,5 @@
-const CACHE_NAME = "midnight-sync-v1";
-const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.png"];
+const CACHE_NAME = "midnight-sync-v2";
+const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));
