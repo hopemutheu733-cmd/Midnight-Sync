@@ -1,4 +1,4 @@
-const CACHE_NAME = "midnight-sync-v4";
+const CACHE_NAME = "midnight-sync-v7";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (e) => {

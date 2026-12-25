@@ -113,7 +113,7 @@
     .progress-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .25s ease}
     .empty{font-size:.82rem;color:var(--muted);text-align:center;padding:.5rem 0}
     .toast{font-size:.78rem;color:var(--accent-2);text-align:center;margin-top:.45rem;min-height:1em}
-    .hidden{display:none}
+    .hidden{display:none !important}
     .note{font-size:.76rem;color:var(--muted);margin:.3rem 0 .65rem}
     .priority-meta{display:flex;gap:.35rem;align-items:center;flex-wrap:wrap}
     .header-actions{display:flex;align-items:center;gap:.55rem}
@@ -183,6 +183,7 @@
       <button data-view="build" type="button">🧭 Trips &amp; Hustles</button>
       <button data-view="sheng" type="button">🗣️ Sheng Vault</button>
       <button data-view="memes" type="button">😂 Memes</button>
+      <button data-view="gallery" type="button">🖼️ Gallery</button>
     </div>
     <p id="storageNotice" class="note">Your notes stay on this device until you connect a private shared room.</p>
 
@@ -190,7 +191,7 @@
     <div id="view-sync">
       <section class="card" id="cloudCard">
         <h2><span>🔒 Private shared room</span><span class="sync-status"><span id="syncDot" class="sync-dot"></span><span id="syncStatus">Device only</span></span></h2>
-        <p class="note">Connect with your Supabase project to share this space across both phones. Your notes upload only after you create or join a room.</p>
+        <p id="cloudHelp" class="note">Connect with your Supabase project to share this space across both phones. Your notes upload only after you create or join a room.</p>
         <div id="cloudConfig" class="sync-controls">
           <label class="lbl" for="supabaseUrl">Supabase project URL</label>
           <input id="supabaseUrl" type="url" placeholder="https://your-project.supabase.co" autocomplete="url" />
@@ -305,6 +306,15 @@
     </div>
 
     <!-- VIEW 2: US & COLLAGE -->
+    <div id="view-gallery" class="hidden">
+      <section class="card">
+        <h2><span>🖼️ Our gallery</span></h2>
+        <label class="btn soft upload-btn" for="galleryInput">➕ Add pictures</label>
+        <input id="galleryInput" type="file" accept="image/*" multiple hidden />
+        <div id="galleryGrid" class="collage"></div>
+      </section>
+    </div>
+
     <div id="view-us" class="hidden">
       <section class="card">
         <h2><span>💞 Us &amp; Our Story</span><span class="pill" id="togetherPill">0 days</span></h2>
@@ -334,7 +344,7 @@
           <button id="newPhotoPromptBtn" class="btn soft" type="button">Give us another idea</button>
         </div>
         <p class="note">Three years of memories can start with one lovely, ordinary picture. No perfect pose needed.</p>
-        <label class="lbl">📸 Photo collage (up to 9)</label>
+        <label class="lbl">📸 Photo collage (latest 9)</label>
         <label class="btn soft upload-btn" for="photoInput">➕ Add pictures</label>
         <input id="photoInput" type="file" accept="image/*" multiple hidden />
         <label class="btn soft upload-btn" for="cameraPhotoInput">📸 Take a photo together</label>
@@ -501,7 +511,7 @@
       // Navigation & Theme & Who
       function renderNav() {
         document.querySelectorAll("#navTabs button").forEach(b => b.classList.toggle("active", b.dataset.view === state.view));
-        ["sync","us","build","sheng","memes"].forEach(v => document.getElementById("view-" + v).classList.toggle("hidden", state.view !== v));
+        ["sync","us","build","sheng","memes","gallery"].forEach(v => document.getElementById("view-" + v).classList.toggle("hidden", state.view !== v));
       }
       document.getElementById("navTabs").onclick = e => {
         const btn = e.target.closest("button");
@@ -749,7 +759,10 @@
       function renderCollage() {
         const grid = document.getElementById("collageGrid");
         grid.innerHTML = state.photos.length
-          ? state.photos.map((src, i) => `<div class="photo-tile"><img src="${src}" alt="Memory ${i+1}" /><button class="photo-del" data-dp="${i}">×</button></div>`).join("")
+          ? state.photos.map((src, i) => [src, i]).slice(-9).map(([src, i]) => `<div class="photo-tile"><img src="${src}" alt="Memory ${i+1}" /><button class="photo-del" data-dp="${i}">×</button></div>`).join("")
+          : `<div class="empty" style="grid-column:1/-1">No photos yet.</div>`;
+        document.getElementById("galleryGrid").innerHTML = state.photos.length
+          ? state.photos.map((src, i) => `<div><div class="photo-tile"><img src="${src}" alt="Memory ${i+1}" /><button class="photo-del" data-dp="${i}">×</button></div><a class="note" href="${src}" download="midnight-sync-${i+1}.jpg">Save</a></div>`).reverse().join("")
           : `<div class="empty" style="grid-column:1/-1">No photos yet.</div>`;
       }
       const sd = document.getElementById("startDateInput"), cd = document.getElementById("coupleDesc"), ls = document.getElementById("loveStory");
@@ -793,7 +806,7 @@
         renderPriorities();
       };
       async function addPhotoFiles(input) {
-        const files = Array.from(input.files || []).slice(0, Math.max(0, 9 - state.photos.length));
+        const files = Array.from(input.files || []).slice(0, Math.max(0, 40 - state.photos.length));
         for (const file of files) {
           state.photos.push(await compress(file, 650, 0.7));
         }
@@ -809,7 +822,8 @@
       document.getElementById("cameraPhotoInput").onchange = async e => {
         await addPhotoFiles(e.target);
       };
-      document.getElementById("collageGrid").onclick = e => {
+      document.getElementById("galleryInput").onchange = e => addPhotoFiles(e.target);
+      document.getElementById("galleryGrid").onclick = document.getElementById("collageGrid").onclick = e => {
         if (e.target.dataset.dp === undefined) return;
         state.photos.splice(Number(e.target.dataset.dp), 1); save(); renderCollage();
       };
@@ -991,8 +1005,11 @@
       }
       function renderCloudControls() {
         document.getElementById("cloudConfig").classList.toggle("hidden", Boolean(supabaseClient));
+        document.getElementById("cloudHelp").classList.toggle("hidden", Boolean(supabaseClient));
         document.getElementById("cloudAuth").classList.toggle("hidden", !supabaseClient);
         document.getElementById("cloudRoom").classList.toggle("hidden", !activeUser);
+        ["syncEmail","signInBtn"].forEach(id => document.getElementById(id).classList.toggle("hidden", Boolean(activeUser)));
+        document.querySelector('label[for="syncEmail"]').classList.toggle("hidden", Boolean(activeUser));
         document.getElementById("cloudUserLabel").textContent = activeUser
           ? `Signed in as ${activeUser.email || "your account"}.`
           : "We’ll email you a secure sign-in link—no password needed.";
@@ -1077,6 +1094,7 @@
             filter: `room_id=eq.${syncRoomId}`
           }, event => {
             if (event.new?.payload) applyCloudState(event.new.payload);
+            else loadRoomState(syncRoomId).catch(error => showCloudMessage(`Could not refresh: ${error.message}`));
           })
           .subscribe(status => {
             if (status === "SUBSCRIBED") setSyncStatus("Live sync", true);
@@ -1292,7 +1310,10 @@
       });
       renderNav(); renderTheme(); renderWho(); renderModes(); renderNeedTonight(); renderAppreciations(); renderAgenda(); renderAffection(); renderPhotoPrompt(); renderActivities(); renderGoals(); renderCounter(); renderCollage(); renderPriorities(); renderTrips(); renderBiz(); renderSheng(); renderMemes();
       try {
-        const savedConfig = JSON.parse(localStorage.getItem(cloudConfigKey) || "null");
+        const savedConfig = {
+          url: "https://pnqohdjacafrihfznmwz.supabase.co",
+          anonKey: "sb_publishable_IqkyEAjp0ZvgwjrW_tswzQ_dypdMW8i"
+        };
         if (savedConfig?.url && savedConfig?.anonKey) {
           supabaseUrlInput.value = savedConfig.url;
           supabaseAnonKeyInput.value = savedConfig.anonKey;
