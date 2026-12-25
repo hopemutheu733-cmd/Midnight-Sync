@@ -135,6 +135,13 @@
     .hero .btn{background:linear-gradient(135deg,#f6c768,#ee9c61);color:#241708}
     .card{box-shadow:0 8px 25px #05060b26}
     .nav button{padding:.43rem .76rem}
+    .sync-status{display:flex;align-items:center;gap:.45rem;color:var(--muted);font-size:.76rem}
+    .sync-dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+    .sync-dot.online{background:var(--accent-2);box-shadow:0 0 10px var(--accent-2)}
+    .sync-controls{display:grid;gap:.45rem}
+    .invite-code{padding:.55rem .7rem;border:1px dashed var(--accent);border-radius:10px;font: .85rem ui-monospace,monospace;overflow-wrap:anywhere}
+    .photo-prompt{padding:.85rem;border-radius:14px;background:linear-gradient(135deg,var(--pill),var(--input));margin:.4rem 0 .7rem}
+    .photo-prompt p{margin:.25rem 0 .7rem;font-size:.88rem}
     @media(max-width:420px){.header-actions{gap:.35rem}.install-btn{padding:.42rem .62rem}.hero{padding:1.05rem}}
   </style>
 </head>
@@ -177,10 +184,44 @@
       <button data-view="sheng" type="button">🗣️ Sheng Vault</button>
       <button data-view="memes" type="button">😂 Memes</button>
     </div>
-    <p class="note">Your notes stay in this browser on this device. Use Export JSON to move a backup; this app does not sync between phones.</p>
+    <p id="storageNotice" class="note">Your notes stay on this device until you connect a private shared room.</p>
 
     <!-- VIEW 1: SYNC & GOALS -->
     <div id="view-sync">
+      <section class="card" id="cloudCard">
+        <h2><span>🔒 Private shared room</span><span class="sync-status"><span id="syncDot" class="sync-dot"></span><span id="syncStatus">Device only</span></span></h2>
+        <p class="note">Connect with your Supabase project to share this space across both phones. Your notes upload only after you create or join a room.</p>
+        <div id="cloudConfig" class="sync-controls">
+          <label class="lbl" for="supabaseUrl">Supabase project URL</label>
+          <input id="supabaseUrl" type="url" placeholder="https://your-project.supabase.co" autocomplete="url" />
+          <label class="lbl" for="supabaseAnonKey">Supabase publishable / anon key</label>
+          <input id="supabaseAnonKey" type="password" placeholder="sb_publishable_… or legacy anon key" autocomplete="off" />
+          <button id="connectSupabaseBtn" class="btn" type="button">Connect project</button>
+          <p class="note">Use only the public anon/publishable key—never a service-role or secret key. Follow README.md to create the tables and security policies first.</p>
+        </div>
+        <div id="cloudAuth" class="sync-controls hidden">
+          <p id="cloudUserLabel" class="note"></p>
+          <label class="lbl" for="syncEmail">Your email for a sign-in link</label>
+          <input id="syncEmail" type="email" autocomplete="email" placeholder="you@example.com" />
+          <button id="signInBtn" class="btn" type="button">Email me a sign-in link</button>
+          <button id="signOutBtn" class="btn soft" type="button">Sign out</button>
+        </div>
+        <div id="cloudRoom" class="sync-controls hidden">
+          <button id="createRoomBtn" class="btn" type="button">Create shared room</button>
+          <button id="newInviteBtn" class="btn soft hidden" type="button">Create partner invite</button>
+          <label class="lbl" for="joinRoomInput">Or join with an invite code</label>
+          <input id="joinRoomInput" type="text" autocomplete="off" placeholder="Paste your invite code" />
+          <button id="joinRoomBtn" class="btn soft" type="button">Join shared room</button>
+          <div id="roomInviteArea" class="hidden">
+            <p class="note">Share this one-time invite code with your partner. It expires after 7 days.</p>
+            <div id="roomInviteCode" class="invite-code"></div>
+            <button id="copyInviteBtn" class="btn soft" type="button">Copy invite code</button>
+          </div>
+          <button id="leaveRoomBtn" class="btn soft hidden" type="button">Disconnect this room</button>
+        </div>
+        <p id="cloudMessage" class="note" role="status"></p>
+      </section>
+
       <section class="card">
         <h2><span>💛 A little closer</span><span class="pill">No pressure</span></h2>
         <label class="lbl" for="needTonight">What would feel good tonight?</label>
@@ -286,9 +327,18 @@
         </div>
         <p class="note">Just a memory jar—no streaks, scores, or expectations.</p>
         <div id="affectionList" class="list"></div>
+        <p class="lbl" style="margin-top:.9rem">📷 Start your photo story</p>
+        <div class="photo-prompt">
+          <strong>A little idea for your next photo together</strong>
+          <p id="photoPromptText">Take a relaxed selfie on your next date—just as you are.</p>
+          <button id="newPhotoPromptBtn" class="btn soft" type="button">Give us another idea</button>
+        </div>
+        <p class="note">Three years of memories can start with one lovely, ordinary picture. No perfect pose needed.</p>
         <label class="lbl">📸 Photo collage (up to 9)</label>
         <label class="btn soft upload-btn" for="photoInput">➕ Add pictures</label>
         <input id="photoInput" type="file" accept="image/*" multiple hidden />
+        <label class="btn soft upload-btn" for="cameraPhotoInput">📸 Take a photo together</label>
+        <input id="cameraPhotoInput" type="file" accept="image/*" capture="user" hidden />
         <div id="collageGrid" class="collage"></div>
       </section>
     </div>
@@ -371,6 +421,7 @@
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8"></script>
   <script>
     (() => {
       const STORE_KEY = "midnight_sync_v4";
@@ -382,15 +433,18 @@
         theme: "midnight-violet",
         who: "Me",
         mode: "Focused 💻",
+        modeByWho: { Me: "Focused 💻", Him: "Focused 💻" },
         parkingLot: "",
         startDate: "",
         description: "Loving each other and building a life we’re proud of 🖤",
         story: "",
         photos: [],
         needTonight: "",
+        needTonightByWho: { Me: "", Him: "" },
         appreciations: [],
         agenda: [],
         affection: [],
+        photoPromptIndex: 0,
         northStar: "",
         priorities: [],
         activeCat: "financial",
@@ -410,9 +464,28 @@
         try { return { ...defaults, ...(JSON.parse(localStorage.getItem(STORE_KEY)) || {}) }; }
         catch { return defaults; }
       })();
+      try {
+        const savedPerson = localStorage.getItem("midnight_sync_person");
+        if (savedPerson === "Me" || savedPerson === "Him") state.who = savedPerson;
+      } catch {}
+      if (!state.modeByWho || typeof state.modeByWho !== "object" || Array.isArray(state.modeByWho)) {
+        state.modeByWho = { Me: state.mode || defaults.mode, Him: defaults.mode };
+      }
+      if (!state.needTonightByWho || typeof state.needTonightByWho !== "object" || Array.isArray(state.needTonightByWho)) {
+        state.needTonightByWho = { Me: state.needTonight || "", Him: "" };
+      }
 
+      let supabaseClient = null;
+      let syncRoomId = localStorage.getItem("midnight_sync_room") || "";
+      let syncChannel = null;
+      let cloudSaveTimer = null;
+      let applyingCloudState = false;
       function save() {
-        try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+        try {
+          localStorage.setItem(STORE_KEY, JSON.stringify(state));
+          localStorage.setItem("midnight_sync_person", state.who);
+          if (!applyingCloudState) scheduleCloudSave();
+        }
         catch { toast("Storage full — remove a photo/meme or export JSON."); }
       }
       function toast(msg) {
@@ -449,6 +522,8 @@
       function renderWho() {
         document.getElementById("whoMe").classList.toggle("active", state.who === "Me");
         document.getElementById("whoHim").classList.toggle("active", state.who === "Him");
+        renderModes();
+        renderNeedTonight();
       }
       document.getElementById("whoMe").onclick = () => { state.who = "Me"; save(); renderWho(); };
       document.getElementById("whoHim").onclick = () => { state.who = "Him"; save(); renderWho(); };
@@ -489,6 +564,7 @@
 
       // Modes & Parking Lot
       function renderModes() {
+        state.mode = state.modeByWho?.[state.who] || state.mode || defaults.mode;
         document.getElementById("statusPill").textContent = state.mode;
         document.querySelectorAll("#modes button").forEach(b => b.classList.toggle("active", b.dataset.mode === state.mode));
       }
@@ -496,6 +572,7 @@
         const btn = e.target.closest("button");
         if (!btn) return;
         state.mode = btn.dataset.mode;
+        state.modeByWho[state.who] = state.mode;
         save(); renderModes();
       };
       const parkingEl = document.getElementById("parkingLot");
@@ -506,12 +583,15 @@
       const needTonightStatus = document.getElementById("needTonightStatus");
       needTonight.value = state.needTonight || "";
       function renderNeedTonight() {
+        state.needTonight = state.needTonightByWho?.[state.who] || "";
+        needTonight.value = state.needTonight;
         needTonightStatus.textContent = state.needTonight
           ? `Current choice: ${state.needTonight}. No answer needed; change it whenever you like.`
           : "No answer needed. You can change this any time.";
       }
       needTonight.onchange = () => {
         state.needTonight = needTonight.value;
+        state.needTonightByWho[state.who] = state.needTonight;
         save();
         renderNeedTonight();
       };
@@ -579,6 +659,23 @@
         state.affection = state.affection.filter(a => String(a.id) !== id);
         save();
         renderAffection();
+      };
+      const photoPrompts = [
+        "Take a relaxed selfie on your next date—just as you are.",
+        "Ask someone to take a picture of you two doing something you both enjoy.",
+        "Set a timer and take a photo together in your favorite place.",
+        "Capture an ordinary moment at home that feels like the two of you.",
+        "Take a walk together and snap a picture when something makes you laugh.",
+        "Recreate a favorite memory, or take a new photo to remember today."
+      ];
+      function renderPhotoPrompt() {
+        const index = Number.isInteger(state.photoPromptIndex) ? state.photoPromptIndex : 0;
+        document.getElementById("photoPromptText").textContent = photoPrompts[index % photoPrompts.length];
+      }
+      document.getElementById("newPhotoPromptBtn").onclick = () => {
+        state.photoPromptIndex = ((Number.isInteger(state.photoPromptIndex) ? state.photoPromptIndex : 0) + 1) % photoPrompts.length;
+        save();
+        renderPhotoPrompt();
       };
 
       // Activities
@@ -695,11 +792,22 @@
         save();
         renderPriorities();
       };
-      document.getElementById("photoInput").onchange = async e => {
-        for (const file of Array.from(e.target.files || []).slice(0, 9 - state.photos.length)) {
+      async function addPhotoFiles(input) {
+        const files = Array.from(input.files || []).slice(0, Math.max(0, 9 - state.photos.length));
+        for (const file of files) {
           state.photos.push(await compress(file, 650, 0.7));
         }
-        e.target.value = ""; save(); renderCollage();
+        input.value = "";
+        if (files.length) {
+          save();
+          renderCollage();
+        }
+      }
+      document.getElementById("photoInput").onchange = async e => {
+        await addPhotoFiles(e.target);
+      };
+      document.getElementById("cameraPhotoInput").onchange = async e => {
+        await addPhotoFiles(e.target);
       };
       document.getElementById("collageGrid").onclick = e => {
         if (e.target.dataset.dp === undefined) return;
@@ -864,7 +972,340 @@
         try { state = { ...defaults, ...JSON.parse(await file.text()) }; save(); location.reload(); } catch { toast("Invalid JSON"); }
       };
 
-      renderNav(); renderTheme(); renderWho(); renderModes(); renderNeedTonight(); renderAppreciations(); renderAgenda(); renderAffection(); renderActivities(); renderGoals(); renderCounter(); renderCollage(); renderPriorities(); renderTrips(); renderBiz(); renderSheng(); renderMemes();
+      const cloudConfigKey = "midnight_sync_supabase_config";
+      const supabaseUrlInput = document.getElementById("supabaseUrl");
+      const supabaseAnonKeyInput = document.getElementById("supabaseAnonKey");
+      const cloudMessage = document.getElementById("cloudMessage");
+      const syncStatus = document.getElementById("syncStatus");
+      const syncDot = document.getElementById("syncDot");
+      let activeUser = null;
+      let currentInvite = "";
+      let roomReady = false;
+      let authSubscription = null;
+      function showCloudMessage(message) {
+        cloudMessage.textContent = message;
+      }
+      function setSyncStatus(label, online) {
+        syncStatus.textContent = label;
+        syncDot.classList.toggle("online", Boolean(online));
+      }
+      function renderCloudControls() {
+        document.getElementById("cloudConfig").classList.toggle("hidden", Boolean(supabaseClient));
+        document.getElementById("cloudAuth").classList.toggle("hidden", !supabaseClient);
+        document.getElementById("cloudRoom").classList.toggle("hidden", !activeUser);
+        document.getElementById("cloudUserLabel").textContent = activeUser
+          ? `Signed in as ${activeUser.email || "your account"}.`
+          : "We’ll email you a secure sign-in link—no password needed.";
+        const hasRoom = Boolean(syncRoomId && activeUser);
+        const inRoom = hasRoom && roomReady;
+        document.getElementById("createRoomBtn").classList.toggle("hidden", hasRoom);
+        document.getElementById("newInviteBtn").classList.toggle("hidden", !hasRoom);
+        document.getElementById("joinRoomInput").classList.toggle("hidden", hasRoom);
+        document.querySelector('label[for="joinRoomInput"]').classList.toggle("hidden", hasRoom);
+        document.getElementById("joinRoomBtn").classList.toggle("hidden", hasRoom);
+        document.getElementById("leaveRoomBtn").classList.toggle("hidden", !hasRoom);
+        document.getElementById("roomInviteArea").classList.toggle("hidden", !currentInvite);
+        document.getElementById("storageNotice").textContent = inRoom
+          ? "This device is connected to your private shared room. Changes sync between signed-in members."
+          : "Your notes stay on this device until you connect a private shared room.";
+        setSyncStatus(inRoom ? "Shared room" : hasRoom ? "Checking room…" : "Device only", inRoom);
+      }
+      function normalizeState(remoteState) {
+        if (!remoteState || typeof remoteState !== "object" || Array.isArray(remoteState)) {
+          throw new Error("The shared room contains invalid app data.");
+        }
+        const normalized = {
+          ...defaults,
+          ...remoteState,
+          view: state.view,
+          theme: state.theme,
+          who: state.who,
+          activeCat: state.activeCat
+        };
+        if (!normalized.modeByWho || typeof normalized.modeByWho !== "object" || Array.isArray(normalized.modeByWho)) {
+          normalized.modeByWho = { Me: normalized.mode || defaults.mode, Him: defaults.mode };
+        }
+        if (!normalized.needTonightByWho || typeof normalized.needTonightByWho !== "object" || Array.isArray(normalized.needTonightByWho)) {
+          normalized.needTonightByWho = { Me: normalized.needTonight || "", Him: "" };
+        }
+        return normalized;
+      }
+      function sharedStatePayload() {
+        const { view, theme, who, activeCat, mode, needTonight, ...shared } = state;
+        return shared;
+      }
+      function renderAllState() {
+        parkingEl.value = state.parkingLot || "";
+        sd.value = state.startDate || "";
+        cd.value = state.description || "";
+        ls.value = state.story || "";
+        needTonight.value = state.needTonight || "";
+        northStarInput.value = state.northStar || "";
+        renderNav(); renderTheme(); renderWho(); renderModes(); renderNeedTonight();
+        renderAppreciations(); renderAgenda(); renderAffection(); renderPhotoPrompt();
+        renderActivities(); renderGoals(); renderCounter(); renderCollage();
+        renderPriorities(); renderTrips(); renderBiz(); renderSheng(); renderMemes();
+      }
+      function applyCloudState(remoteState) {
+        const nextState = normalizeState(remoteState);
+        if (JSON.stringify(state) === JSON.stringify(nextState)) return;
+        applyingCloudState = true;
+        state = nextState;
+        try {
+          localStorage.setItem(STORE_KEY, JSON.stringify(state));
+        } catch {
+          applyingCloudState = false;
+          showCloudMessage("Shared updates arrived, but this device could not save them locally. Export a backup and free browser storage.");
+          return;
+        }
+        renderAllState();
+        applyingCloudState = false;
+        showCloudMessage("Your shared space has been updated.");
+      }
+      function stopRoomSubscription() {
+        if (syncChannel && supabaseClient) supabaseClient.removeChannel(syncChannel);
+        syncChannel = null;
+      }
+      function subscribeToRoom() {
+        stopRoomSubscription();
+        if (!supabaseClient || !syncRoomId) return;
+        syncChannel = supabaseClient.channel(`shared-state-${syncRoomId}`)
+          .on("postgres_changes", {
+            event: "*",
+            schema: "public",
+            table: "shared_state",
+            filter: `room_id=eq.${syncRoomId}`
+          }, event => {
+            if (event.new?.payload) applyCloudState(event.new.payload);
+          })
+          .subscribe(status => {
+            if (status === "SUBSCRIBED") setSyncStatus("Live sync", true);
+            if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+              setSyncStatus("Reconnecting…", false);
+              showCloudMessage("Live sync disconnected. Your changes remain saved on this device and will retry.");
+            }
+          });
+      }
+      async function loadRoomState(roomId) {
+        const { data, error } = await supabaseClient
+          .from("shared_state")
+          .select("payload")
+          .eq("room_id", roomId)
+          .maybeSingle();
+        if (error) throw error;
+        if (!data) throw new Error("The shared room has no saved data yet.");
+        applyCloudState(data.payload);
+      }
+      async function restoreRoom() {
+        if (!supabaseClient || !activeUser || !syncRoomId) return;
+        roomReady = false;
+        renderCloudControls();
+        try {
+          await loadRoomState(syncRoomId);
+          roomReady = true;
+          subscribeToRoom();
+          renderCloudControls();
+        } catch (error) {
+          roomReady = false;
+          renderCloudControls();
+          showCloudMessage(`Could not open the saved room: ${error.message}`);
+          setSyncStatus("Device only", false);
+        }
+      }
+      async function scheduleCloudSave() {
+        if (cloudSaveTimer) clearTimeout(cloudSaveTimer);
+        if (!supabaseClient || !activeUser || !syncRoomId || applyingCloudState) return;
+        cloudSaveTimer = setTimeout(async () => {
+          const roomId = syncRoomId;
+          const payload = JSON.parse(JSON.stringify(sharedStatePayload()));
+          try {
+            const { error } = await supabaseClient
+              .from("shared_state")
+              .upsert({ room_id: roomId, payload, updated_at: new Date().toISOString() }, { onConflict: "room_id" });
+            if (error) throw error;
+            setSyncStatus("Live sync", true);
+            showCloudMessage("Changes saved to your shared room.");
+          } catch (error) {
+            setSyncStatus("Offline", false);
+            showCloudMessage(`Cloud sync failed; this device still has your changes. ${error.message}`);
+          }
+        }, 500);
+      }
+      function renderInvite(code) {
+        currentInvite = code || "";
+        document.getElementById("roomInviteCode").textContent = currentInvite;
+        document.getElementById("roomInviteArea").classList.toggle("hidden", !currentInvite);
+      }
+      function activateRoom(roomId) {
+        syncRoomId = roomId;
+        roomReady = true;
+        localStorage.setItem("midnight_sync_room", roomId);
+        renderCloudControls();
+        subscribeToRoom();
+      }
+      async function createInvite() {
+        const { data, error } = await supabaseClient.rpc("create_shared_invite", { target_room: syncRoomId });
+        if (error) throw error;
+        renderInvite(data);
+        showCloudMessage("Invite created. Share the code with your partner within 7 days.");
+      }
+      function setBusy(button, busy, label) {
+        button.disabled = busy;
+        if (busy) {
+          button.dataset.originalLabel = button.textContent;
+          button.textContent = label;
+        } else if (button.dataset.originalLabel) {
+          button.textContent = button.dataset.originalLabel;
+          delete button.dataset.originalLabel;
+        }
+      }
+      async function configureSupabase(url, anonKey) {
+        if (!window.supabase?.createClient) {
+          throw new Error("The Supabase library did not load. Check your connection and refresh.");
+        }
+        const parsedUrl = new URL(url);
+        if (parsedUrl.protocol !== "https:" && parsedUrl.hostname !== "localhost") {
+          throw new Error("Use your Supabase HTTPS project URL.");
+        }
+        if (!anonKey.trim()) throw new Error("Enter your Supabase publishable/anon key.");
+        const nextClient = window.supabase.createClient(parsedUrl.origin, anonKey.trim());
+        const { data, error } = await nextClient.auth.getSession();
+        if (error) throw error;
+        localStorage.setItem(cloudConfigKey, JSON.stringify({ url: parsedUrl.origin, anonKey: anonKey.trim() }));
+        supabaseClient = nextClient;
+        activeUser = data.session?.user || null;
+        authSubscription?.unsubscribe();
+        const { data: listener } = supabaseClient.auth.onAuthStateChange((_event, session) => {
+          activeUser = session?.user || null;
+          renderCloudControls();
+          setTimeout(() => { restoreRoom(); }, 0);
+        });
+        authSubscription = listener.subscription;
+        renderCloudControls();
+        await restoreRoom();
+      }
+      document.getElementById("connectSupabaseBtn").onclick = async e => {
+        const button = e.currentTarget;
+        setBusy(button, true, "Connecting…");
+        try {
+          await configureSupabase(supabaseUrlInput.value.trim(), supabaseAnonKeyInput.value);
+          showCloudMessage("Project connected. Sign in to create or join your shared room.");
+        } catch (error) {
+          showCloudMessage(`Could not connect: ${error.message}`);
+        } finally {
+          setBusy(button, false);
+        }
+      };
+      document.getElementById("signInBtn").onclick = async e => {
+        const button = e.currentTarget;
+        setBusy(button, true, "Sending…");
+        try {
+          if (!supabaseClient) throw new Error("Connect your Supabase project first.");
+          const email = document.getElementById("syncEmail").value.trim();
+          if (!email) throw new Error("Enter your email address.");
+          const { error } = await supabaseClient.auth.signInWithOtp({
+            email,
+            options: { emailRedirectTo: window.location.href.split("?")[0].split("#")[0] }
+          });
+          if (error) throw error;
+          showCloudMessage("Sign-in link sent. Open it on this device to connect your account.");
+        } catch (error) {
+          showCloudMessage(`Could not send sign-in link: ${error.message}`);
+        } finally {
+          setBusy(button, false);
+        }
+      };
+      document.getElementById("signOutBtn").onclick = async () => {
+        if (!supabaseClient) return;
+        const { error } = await supabaseClient.auth.signOut();
+        if (error) showCloudMessage(`Could not sign out: ${error.message}`);
+        else {
+          activeUser = null;
+          stopRoomSubscription();
+          renderCloudControls();
+          showCloudMessage("Signed out. Your shared room remains saved.");
+        }
+      };
+      document.getElementById("createRoomBtn").onclick = async e => {
+        const button = e.currentTarget;
+        setBusy(button, true, "Creating…");
+        try {
+          if (!activeUser) throw new Error("Sign in first.");
+          const { data, error } = await supabaseClient.rpc("create_shared_room", { initial_payload: sharedStatePayload() });
+          if (error) throw error;
+          activateRoom(data);
+          await createInvite();
+          showCloudMessage("Shared room created. Send your partner the invite code.");
+        } catch (error) {
+          showCloudMessage(`Could not create room: ${error.message}`);
+        } finally {
+          setBusy(button, false);
+        }
+      };
+      document.getElementById("newInviteBtn").onclick = async e => {
+        const button = e.currentTarget;
+        setBusy(button, true, "Creating…");
+        try { await createInvite(); }
+        catch (error) { showCloudMessage(`Could not create invite: ${error.message}`); }
+        finally { setBusy(button, false); }
+      };
+      document.getElementById("joinRoomBtn").onclick = async e => {
+        const button = e.currentTarget;
+        const inviteCode = document.getElementById("joinRoomInput").value.trim();
+        if (!inviteCode) { showCloudMessage("Paste the invite code first."); return; }
+        if (!window.confirm("Joining replaces this device’s current Midnight Sync data with the shared room’s data. Export a JSON backup first if you want to keep a copy. Continue?")) return;
+        setBusy(button, true, "Joining…");
+        try {
+          const { data, error } = await supabaseClient.rpc("join_shared_room", { invite_code: inviteCode });
+          if (error) throw error;
+          renderInvite("");
+          activateRoom(data);
+          await loadRoomState(data);
+          subscribeToRoom();
+          showCloudMessage("You joined the shared room. Your partner’s updates will appear here.");
+        } catch (error) {
+          showCloudMessage(`Could not join room: ${error.message}`);
+        } finally {
+          setBusy(button, false);
+        }
+      };
+      document.getElementById("leaveRoomBtn").onclick = () => {
+        if (!window.confirm("Stop syncing this device? Your local copy will remain, and the room membership stays active for your account.")) return;
+        stopRoomSubscription();
+        roomReady = false;
+        syncRoomId = "";
+        localStorage.removeItem("midnight_sync_room");
+        renderInvite("");
+        renderCloudControls();
+        showCloudMessage("This device is no longer syncing. Your local data is unchanged.");
+      };
+      document.getElementById("copyInviteBtn").onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(currentInvite);
+          showCloudMessage("Invite code copied.");
+        } catch {
+          showCloudMessage("Could not copy automatically. Select and copy the invite code above.");
+        }
+      };
+      window.addEventListener("online", () => {
+        if (syncRoomId && activeUser) scheduleCloudSave();
+      });
+      renderNav(); renderTheme(); renderWho(); renderModes(); renderNeedTonight(); renderAppreciations(); renderAgenda(); renderAffection(); renderPhotoPrompt(); renderActivities(); renderGoals(); renderCounter(); renderCollage(); renderPriorities(); renderTrips(); renderBiz(); renderSheng(); renderMemes();
+      try {
+        const savedConfig = JSON.parse(localStorage.getItem(cloudConfigKey) || "null");
+        if (savedConfig?.url && savedConfig?.anonKey) {
+          supabaseUrlInput.value = savedConfig.url;
+          supabaseAnonKeyInput.value = savedConfig.anonKey;
+          configureSupabase(savedConfig.url, savedConfig.anonKey).catch(error => {
+            showCloudMessage(`Could not reconnect: ${error.message}`);
+          });
+        } else {
+          renderCloudControls();
+        }
+      } catch (error) {
+        showCloudMessage(`Could not load saved connection settings: ${error.message}`);
+        renderCloudControls();
+      }
       if ("serviceWorker" in navigator && ["http:", "https:"].includes(location.protocol)) {
         navigator.serviceWorker.register("./sw.js").catch(error => console.error("Offline support could not be enabled:", error));
       }
